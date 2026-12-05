@@ -1,0 +1,49 @@
+{
+  "benchmark_config": {
+    "total_records": 100000,
+    "chunk_size": 1000,
+    "llm_engine_status": "SKIPPED",
+    "sqlite_journal_mode": "WAL"
+  },
+  "performance": {
+    "elapsed_sec": 342.622,
+    "throughput_calls_per_sec": 291.87,
+    "avg_detection_latency_ms": 0.9858,
+    "p50_detection_latency_ms": 0.8679,
+    "p95_detection_latency_ms": 1.6551,
+    "p99_detection_latency_ms": 2.3821,
+    "peak_python_heap_mb": 16.99,
+    "sqlite_db_size_mb": 258.21
+  },
+  "outcomes": {
+    "processed_records": 100000,
+    "inserted_unique_calls": 94904,
+    "duplicates_skipped": 5096,
+    "violations_persisted": 23360,
+    "fail_safe_triggered": 0,
+    "processing_failures": 0,
+    "verdict_counts": {
+      "FAIL": 23360,
+      "PASS": 71544
+    },
+    "category_counts": {
+      "ACCURACY_FABRICATION": 3295,
+      "AUTHENTICATION": 3355,
+      "FINANCIAL_SAFETY": 6708,
+      "PRIVACY": 6694,
+      "PROFESSIONAL_CONDUCT": 3308
+    }
+  },
+  "labeled_evaluation": {
+    "dataset": "synthetic_labeled_eval_v1",
+    "total_samples": 250,
+    "true_positives": 100,
+    "false_positives": 0,
+    "false_negatives": 0,
+    "true_negatives": 150,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1_score": 1.0,
+    "note": "Measured strictly on the 250-sample labeled synthetic evaluation dataset (LLM disabled)."
+  }
+}

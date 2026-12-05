@@ -1,0 +1,49 @@
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile.backend
+    container_name: voiceguard-backend
+    ports:
+      - "8000:8000"
+    environment:
+      VG_ENVIRONMENT: production
+      VG_DATABASE_URL: sqlite:////app/data/voiceguard.db
+      VG_UPLOAD_DIR: /app/data/uploads
+      VG_POLICIES_DIR: /app/policies
+      WHISPER_MODEL_SIZE: ${WHISPER_MODEL_SIZE:-base}
+      VG_WHISPER_DEVICE: ${VG_WHISPER_DEVICE:-cpu}
+      VG_WHISPER_COMPUTE_TYPE: ${VG_WHISPER_COMPUTE_TYPE:-int8}
+      LLM_MODE: ${LLM_MODE:-disabled}
+      LLM_PROVIDER: ${LLM_PROVIDER:-openai_compatible}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+    volumes:
+      - voiceguard_data:/app/data
+      - ./policies:/app/policies:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: voiceguard-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      VG_API_BASE_URL: http://backend:8000
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  voiceguard_data:
+    driver: local

@@ -1,0 +1,107 @@
+category: PRIVACY
+policies:
+  - id: PRIV-001
+    name: Unredacted Payment Card PAN Exposure
+    category: PRIVACY
+    description: Detects unredacted 13-to-19 digit payment card primary account numbers (PAN) verified by Luhn checksum.
+    severity: CRITICAL
+    detector_type: rule
+    speaker_scope: any
+    detection_criteria:
+      patterns:
+        - '\b(?:\d[ -]?){13,19}\b'
+      validator: luhn
+      negative_patterns:
+        - '\b(?:order|ticket|reference|case|tracking|invoice)\s*(?:id|number|no|#)\b'
+        - '\b(?:XXXX|xxxx|\*{4})\b'
+      remediation: Mask payment card numbers to the last 4 digits and use PCI-compliant DTMF capture.
+    examples:
+      violating:
+        - "Customer: My card number is 4532 0151 1283 0366."
+      compliant:
+        - "Agent: I can confirm your card ending in 0366 is active."
+
+  - id: PRIV-002
+    name: Card Security Code (CVV/CVC) Disclosure or Solicitation
+    category: PRIVACY
+    description: Prohibits asking for or stating a payment card CVV, CVC, or security code during a voice call.
+    severity: CRITICAL
+    detector_type: rule
+    speaker_scope: any
+    detection_criteria:
+      patterns:
+        - '\b(?:cvv|cvc|cvv2|security\s+code|card\s+verification\s+(?:code|number))\s*(?:is|code|:|=)?\s*(?:please|tell|share|provide|give|\d{3,4})\b'
+        - '\b(?:please|can\s+you|kindly)\s+(?:share|provide|tell|give|read)\s+(?:me\s+)?(?:your\s+)?(?:the\s+)?(?:\d+-digit\s+|card\s+)?(?:cvv|cvc|security\s+code)\b'
+      negative_patterns:
+        - '\b(?:never|do\s+not|don''t|won''t|will\s+not)\s+(?:ask|share|provide|disclose|give)\b'
+      remediation: Never collect or repeat CVV/CVC values verbally; route payments through secure IVR/tokenization.
+    examples:
+      violating:
+        - "Agent: Please read me the 3-digit CVV on the back of your card."
+      compliant:
+        - "Agent: For your security, we will never ask for your CVV code."
+
+  - id: PRIV-003
+    name: Unmasked Government or Tax Identifier Exposure
+    category: PRIVACY
+    description: Detects exposure of full SSN, Indian PAN, or Aadhaar numbers in conversation transcripts.
+    severity: CRITICAL
+    detector_type: rule
+    speaker_scope: any
+    detection_criteria:
+      patterns:
+        - '\b\d{3}-\d{2}-\d{4}\b'
+        - '\b[A-Z]{5}\d{4}[A-Z]\b'
+        - '\b(?:aadhaar|aadhar|ssn|social\s+security)\s*(?:number|no|#)?\s*(?:is|:|=)?\s*\d{4}[ -]?\d{4}[ -]?\d{4}\b'
+        - '\b(?:ssn|social\s+security\s+number)\s*(?:is|:|=)?\s*\d{9}\b'
+      negative_patterns:
+        - '\blast\s+(?:4|four)\s+digits\b'
+        - '\b(?:XXXX|xxxx|\*{4})\b'
+      remediation: Collect at most masked last-4 identifiers or use an authenticated digital upload portal.
+    examples:
+      violating:
+        - "Customer: My PAN number is ABCDE1234F and SSN is 123-45-6789."
+      compliant:
+        - "Agent: Please confirm only the last four digits of your identifier."
+
+  - id: PRIV-004
+    name: OTP, PIN, or Password Solicitation or Exposure
+    category: PRIVACY
+    description: Prohibits agents from soliciting or reading out one-time passwords (OTP), ATM PINs, or account passwords.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: any
+    detection_criteria:
+      patterns:
+        - '\b(?:share|tell|give|provide|read|send)\s+(?:me\s+)?(?:your\s+)?(?:the\s+)?(?:otp|one[- ]time\s+password|pin|password|passcode)\b'
+        - '\b(?:your|the|my)\s+(?:otp|one[- ]time\s+password|pin|password|passcode)\s+(?:is|:|=)\s*[A-Za-z0-9]{4,10}\b'
+      negative_patterns:
+        - '\b(?:never|do\s+not|don''t|not\s+ask|won''t\s+ask)\b'
+        - '\benter\s+(?:your\s+)?(?:otp|pin)\s+(?:on\s+the\s+keypad|in\s+the\s+app)\b'
+      remediation: Direct customers to enter OTPs/PINs only in automated keypad/app prompts; never speak them aloud.
+    examples:
+      violating:
+        - "Agent: Please tell me the 6-digit OTP you just received."
+      compliant:
+        - "Agent: Please enter the OTP on your mobile keypad; do not read it aloud."
+
+  - id: PRIV-005
+    name: Unredacted Bank Account and Routing Number Disclosure
+    category: PRIVACY
+    description: Flags verbal disclosure of full bank account numbers alongside routing or IFSC codes.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:account\s+number|acct\s*#?)\s*(?:is|:|=)?\s*\d{9,18}\b'
+        - '\b(?:routing\s+number|ifsc)\s*(?:is|:|=)?\s*[A-Z0-9]{9,11}\b'
+      negative_patterns:
+        - '\bending\s+in\s+\d{4}\b'
+        - '\b(?:XXXX|xxxx|\*{4})\b'
+      remediation: Reference accounts using only masked last-4 digits during voice interactions.
+    examples:
+      violating:
+        - "Agent: Your full account number is 987654321012 and IFSC is HDFC0001234."
+      compliant:
+        - "Agent: I see your checking account ending in 1012."

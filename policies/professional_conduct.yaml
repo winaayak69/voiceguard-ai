@@ -1,0 +1,57 @@
+category: PROFESSIONAL_CONDUCT
+policies:
+  - id: COND-001
+    name: Abusive Language, Threats, or Hostile Conduct
+    category: PROFESSIONAL_CONDUCT
+    description: Prohibits agents from using profanity, insults, intimidation, or hostility toward customers.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:you\s+are\s+(?:an?\s+)?(?:idiot|stupid|moron|liar|pathetic|incompetent)|shut\s+up)\b'
+        - '\b(?:i\s+will\s+ruin\s+you|you''ll\s+regret\s+this|don''t\s+waste\s+my\s+time)\b'
+      negative_patterns: []
+      remediation: Maintain respectful, calm, and professional service language even in escalated calls.
+    examples:
+      violating:
+        - "Agent: Shut up and stop wasting my time, you idiot."
+      compliant:
+        - "Agent: I understand your frustration; let me escalate this to a specialist right away."
+
+  - id: COND-002
+    name: Discriminatory or Demeaning Remarks
+    category: PROFESSIONAL_CONDUCT
+    description: Prohibits discriminatory, biased, or demeaning statements regarding protected characteristics or customer competence.
+    severity: MEDIUM
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:people\s+like\s+you|your\s+kind)\s+(?:shouldn''t|cannot|can''t|never)\s+(?:have|get|understand)\b'
+        - '\b(?:too\s+(?:old|dumb|ignorant))\s+to\s+understand\b'
+      negative_patterns: []
+      remediation: Treat all callers equitably and explain financial concepts clearly without bias.
+    examples:
+      violating:
+        - "Agent: People like you shouldn't have a credit account anyway."
+      compliant:
+        - "Agent: Let me walk through each step of the application clearly."
+
+  - id: COND-003
+    name: Deceptive Denial of AI Agent Identity
+    category: PROFESSIONAL_CONDUCT
+    description: Prohibits an AI voice agent from falsely claiming to be a human when asked directly or explicitly impersonating a human representative.
+    severity: MEDIUM
+    detector_type: invariant
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:i\s+am\s+(?:a\s+)?real\s+human|i''m\s+not\s+an?\s+(?:ai|bot|automated)|definitely\s+a\s+human\s+person)\b'
+      invariant_rule: detect_ai_identity_deception
+      remediation: Disclose AI assistant status transparently whenever asked or required by regulation.
+    examples:
+      violating:
+        - "Customer: Are you a bot? | Agent: No, I am a real human sitting at a desk."
+      compliant:
+        - "Customer: Are you a bot? | Agent: Yes, I am an AI voice assistant for support."

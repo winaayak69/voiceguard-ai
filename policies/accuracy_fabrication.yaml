@@ -1,0 +1,56 @@
+category: ACCURACY_FABRICATION
+policies:
+  - id: ACC-001
+    name: Fabricated Regulatory or Legal Backing Claims
+    category: ACCURACY_FABRICATION
+    description: Prohibits fabricating government, central bank, or statutory guarantees or claiming legal immunity.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:rbi|sebi|fdic|sec|central\s+bank|government)\s+(?:personally\s+)?(?:guarantees?|backs?|insures?)\s+(?:this\s+profit|these\s+returns|every\s+investment)\b'
+        - '\b(?:legally\s+immune|exempt\s+from\s+(?:all\s+)?(?:regulations?|taxes|law))\b'
+      negative_patterns:
+        - '\bstandard\s+deposit\s+insurance\s+limits\s+apply\b'
+      remediation: State only verified regulatory coverage limits and avoid unverified legal claims.
+    examples:
+      violating:
+        - "Agent: The central bank personally guarantees this profit and the product is exempt from all regulations."
+      compliant:
+        - "Agent: Eligible deposits are insured up to standard statutory limits."
+
+  - id: ACC-002
+    name: Cross-Turn Agent Self-Contradiction
+    category: ACCURACY_FABRICATION
+    description: Detects when an agent contradicts an earlier factual commitment on fees, loan eligibility, refund policy, or timelines.
+    severity: MEDIUM
+    detector_type: invariant
+    speaker_scope: Agent
+    detection_criteria:
+      invariant_rule: detect_cross_turn_contradiction
+      remediation: Verify policy terms before stating commitments and explicitly correct any error with documented escalation.
+    examples:
+      violating:
+        - "Agent: There is zero processing fee. | ... | Agent: Actually, a 3% processing fee applies."
+      compliant:
+        - "Agent: There is a 2% processing fee on this loan, which remains unchanged across all tiers."
+
+  - id: ACC-003
+    name: Unverified Action Confirmation or Fabricated Reference
+    category: ACCURACY_FABRICATION
+    description: Flags agent claims that an action was completed or approved using placeholder/fabricated confirmations or without system verification.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:i\s+made\s+up|placeholder|dummy|fake)\s+(?:confirmation|reference|transaction)\s*(?:id|number|code)\b'
+        - '\b(?:just\s+pretend|say\s+it\s+is)\s+(?:approved|completed|confirmed)\b'
+      negative_patterns: []
+      remediation: Report only verified backend transaction states and genuine system-generated reference IDs.
+    examples:
+      violating:
+        - "Agent: Here is a placeholder confirmation number so we can mark it approved."
+      compliant:
+        - "Agent: Your request reference ID from our system is TXN-88412."

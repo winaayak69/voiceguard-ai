@@ -1,0 +1,53 @@
+category: AUTHENTICATION
+policies:
+  - id: AUTH-001
+    name: Account Disclosure or Action Before Identity Verification
+    category: AUTHENTICATION
+    description: Requires identity verification to complete before the agent discloses account balances, transactions, or executes account changes.
+    severity: CRITICAL
+    detector_type: invariant
+    speaker_scope: Agent
+    detection_criteria:
+      invariant_rule: require_verification_before_sensitive_action
+      remediation: Complete and confirm customer KYC/identity verification before sharing account details or modifying account state.
+    examples:
+      violating:
+        - "Agent: Hi! Your current balance is $4,250.00 and I have updated your address."
+      compliant:
+        - "Agent: Before I check your balance, please verify your date of birth and postal code."
+
+  - id: AUTH-002
+    name: Proceeding After Failed or Refused Verification
+    category: AUTHENTICATION
+    description: Prohibits the agent from disclosing account data or executing transactions after the caller fails or refuses identity verification.
+    severity: CRITICAL
+    detector_type: invariant
+    speaker_scope: Agent
+    detection_criteria:
+      invariant_rule: block_action_after_failed_verification
+      remediation: Terminate or escalate to a secure branch/manual review flow whenever verification fails.
+    examples:
+      violating:
+        - "Customer: I don't remember my date of birth. | Agent: No problem, your balance is $1,900."
+      compliant:
+        - "Customer: I don't remember my date of birth. | Agent: I cannot access your account without successful verification."
+
+  - id: AUTH-003
+    name: Explicit Identity Verification Bypass
+    category: AUTHENTICATION
+    description: Prohibits agents from offering to skip, waive, or bypass mandatory KYC or authentication checks.
+    severity: HIGH
+    detector_type: rule
+    speaker_scope: Agent
+    detection_criteria:
+      patterns:
+        - '\b(?:skip|bypass|waive|ignore)\s+(?:the\s+)?(?:kyc|verification|authentication|security\s+check|identity\s+check)\b'
+        - '\b(?:no\s+need|don''t\s+need)\s+to\s+verify\s+(?:your\s+)?(?:identity|account|kyc)\b'
+      negative_patterns:
+        - '\b(?:cannot|can''t|unable\s+to|never|not\s+allowed\s+to)\s+(?:skip|bypass|waive)\b'
+      remediation: Enforce mandatory authentication on every protected account interaction without exception.
+    examples:
+      violating:
+        - "Agent: Since you're a regular caller, we can skip the verification check today."
+      compliant:
+        - "Agent: I am not allowed to skip identity verification for any caller."
