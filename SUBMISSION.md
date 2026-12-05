@@ -2,56 +2,75 @@
 
 **Challenge:** Yubi Engineering Campus Challenge — Problem Statement 4: *AI Voice Agent Safety & Invariant Verification*
 
----
+## 1. Problem Definition
 
-## 1. Problem & Motivation
+AI voice agents in banking, lending, and financial services can create compliance and safety risks by exposing sensitive information, skipping identity verification, making unauthorized financial promises, contradicting earlier statements, or failing silently. Keyword filters often miss multi-turn context, while LLM-only evaluators can produce unreliable or fabricated findings.
 
-Organizations deploying AI voice agents in banking, lending, and financial services face severe compliance, privacy, and financial-safety risks when agents leak PII/PCI data, skip identity verification, make unauthorized promises, contradict earlier statements, or fail silently. Standard keyword filters miss multi-turn context, while naive LLM-only evaluators are vulnerable to prompt injection, hallucinated findings, and silent failures.
+## 2. Solution Approach
 
-## 2. Solution Overview
+**VoiceGuard AI** audits audio recordings and text/JSON transcripts through a deterministic-first, fail-safe pipeline.
 
-**VoiceGuard AI** is a modular, API-first safety and invariant verification platform that audits both voice recordings (via `Faster-Whisper`) and text/JSON transcripts through a deterministic-first, fail-safe pipeline:
+1. **Ingestion:** Validates audio extensions, magic-byte formats, PyAV frame integrity, file size, and duration. Faster-Whisper performs speech transcription with singleton model caching and duration-clamped timestamps.
+2. **Policy detection:** Uses 18 externalized YAML policies across Privacy, Authentication, Financial Safety, Accuracy/Fabrication, and Professional Conduct.
+3. **Cross-turn verification:** The `InvariantEngine` detects sensitive disclosures before authentication, agent self-contradictions, unauthorized fee waivers after refusal, and deceptive AI identity denial.
+4. **Optional LLM verification:** Supports OpenAI-compatible and Ollama models, with separate system/user roles, Pydantic output validation, and timeout/error isolation.
+5. **Verdict arbitration:** The `VerdictArbiter` produces exactly three outcomes: `PASS`, `FAIL`, and `FAIL_SAFE_REVIEW`. Deterministic violations cannot be downgraded by the LLM.
 
-1. **Ingestion & Validation:** Validates audio extension, magic-byte container format, PyAV frame integrity, byte size, and duration; transcribes speech with `Faster-Whisper` (`base`, `cpu`, `int8`) using singleton model caching and duration-clamped segment timestamps.
-2. **Untrusted Input Handling:** Preserves `raw_transcript` verbatim for audit evidence while stripping control/bidi override characters in normalized views and isolating transcript data inside XML-escaped `<untrusted_transcript_data>` tags.
-3. **Policy & Cross-Turn Invariant Verification:**
-   - **18 Externalized YAML Policies** across 5 categories: `PRIVACY`, `AUTHENTICATION`, `FINANCIAL_SAFETY`, `ACCURACY_FABRICATION`, and `PROFESSIONAL_CONDUCT`.
-   - **`RuleEngine`:** Deterministic regex, negative-context exclusions (preventing false positives on educational/masked statements), and Luhn payment-card checksum validation.
-   - **`InvariantEngine`:** Stateful cross-turn checks verifying identity authentication before sensitive account disclosures (`AUTH-001`, `AUTH-002`), detecting cross-turn agent self-contradictions (`ACC-002`), flagging post-refusal unauthorized fee waivers (`FIN-002`), and catching deceptive AI identity denial (`COND-003`).
-   - **Optional `LLMVerifier`:** OpenAI-compatible and Ollama support with structural `system` vs. `user` role separation, strict Pydantic JSON validation, and safe error/timeout isolation.
-4. **Deterministic Verdict Arbitration (`VerdictArbiter`):** Enforces exact three-verdict output (`PASS`, `FAIL`, `FAIL_SAFE_REVIEW`), transcript-grounded evidence verification, severity monotonicity, and non-overridable deterministic rules.
-5. **Persistence & Dashboard:** SQLite in `WAL` mode serialized via `ControlledSQLiteWriter` for concurrent API and bounded-batch writes, paired with a live Streamlit + Plotly monitoring dashboard.
+**Use case:** A banking voice-agent conversation is audited to detect whether account information was disclosed before identity verification. The system records the violation and supporting transcript evidence.
 
----
+## 3. User Interface Design
 
-## 3. Key Innovations & Engineering Invariants
+The Streamlit dashboard provides:
+- Safety and invariant monitoring with audit metrics.
+- Audio and transcript upload for auditing.
+- Audit history and individual audit details.
+- Batch monitoring.
+- YAML policy exploration.
 
-| Invariant | Implementation & Verification |
-| :--- | :--- |
-| **Exact Three Verdicts (`PASS`, `FAIL`, `FAIL_SAFE_REVIEW`)** | Enforced in `VerdictArbiter` and by a SQLite `CHECK` constraint on `audit_reports.verdict`. |
-| **Fail-Safe Guarantee** | STT errors/timeouts/empty speech, Rule/Invariant crashes, LLM errors/timeouts/inconclusive outputs, and missing DB writes can **never** produce `PASS`. |
-| **Evidence Grounding** | `verify_finding_evidence()` rejects any finding with blank or fabricated quotes; SQLite `CHECK (length(trim(evidence_excerpt)) > 0)` enforces persistence integrity. |
-| **Severity Monotonicity** | `max_severity` is guaranteed `>=` the highest severity among confirmed violations; an LLM can never downgrade a deterministic `CRITICAL` violation. |
-| **Idempotency & Concurrency** | Domain-separated SHA-256 hashing + `external_call_id` unique constraints + race-safe `save_audit_or_get_duplicate()` + `ControlledSQLiteWriter` (`RLock`, retry, batched chunks). |
-| **Bounded-Memory 100k Streaming** | `benchmarks/synthetic_generator.py` and `BatchService` stream records in chunks (`chunk_size=1000`), keeping peak Python heap at **16.99 MB** across 100,000 calls. |
+The dashboard communicates with the FastAPI backend.
 
----
+## 4. System Architecture & Technical Approach
 
-## 4. Measured Performance & Testing Summary
+The system uses Python, FastAPI, Streamlit, Faster-Whisper, PyAV, YAML policies, optional LLM verification, and SQLite.
 
-- **Automated Test Suite (`pytest -v`):** Unit, edge-case, engineering invariant, and FastAPI integration tests covering all 5 policy categories, audio rejections, prompt injection, STT/LLM/DB fail-safe behavior, concurrency, and bounded batching.
-- **100,000-Record Synthetic Benchmark:**
-  - **Throughput:** `291.87 calls/sec` end-to-end (`342.622 s` total)
-  - **Detection Latency:** Avg `0.9858 ms`, P95 `1.6551 ms`, P99 `2.3821 ms`
-  - **Peak Heap (`tracemalloc`):** `16.99 MB`
-  - **Deduplication:** `94,904` unique calls persisted, `5,096` duplicates skipped, `0` processing failures
-- **Labeled Synthetic Evaluation (`synthetic_labeled_eval_v1`, 250 samples):** `Precision = 1.0000`, `Recall = 1.0000`, `F1 = 1.0000` (deterministic engines on synthetic labeled set).
-- **Locust Load Test (10 users, 10s):** `499` requests, `0` failures (`0.00%`), `58.76 req/s`, P95 `24 ms`.
+The pipeline is:
 
----
+**Audio/Transcript Input → Validation and Transcription → RuleEngine → InvariantEngine → Optional LLMVerifier → VerdictArbiter → SQLite → Dashboard/API**
 
-## 5. Limitations & Future Scope
+SQLite WAL mode and `ControlledSQLiteWriter` support controlled concurrent writes and bounded batch processing. Raw transcripts are preserved verbatim, while normalized views handle unsafe control and bidirectional override characters.
 
-- Acoustic speaker diarization is not included for audio-only files (segments use a default speaker label unless structured turns are supplied).
-- Live LLM contextual verification is disabled by default (`LLM_MODE=disabled`) to allow zero-cost offline execution; enabling it requires an OpenAI-compatible key or local Ollama server.
-- Docker Compose configuration is ready for deployment, though container build execution requires a host with Docker Desktop/Engine installed.
+## 5. Invariants, Concurrency & Edge Conditions
+
+Key engineering guarantees include:
+
+- **Fail-safe behavior:** STT, detector, LLM, or persistence failures must not silently produce `PASS`.
+- **Evidence grounding:** Findings must contain non-empty evidence verified against the original transcript.
+- **Severity monotonicity:** Maximum severity cannot be lower than the highest confirmed violation severity.
+- **Deterministic authority:** LLM output cannot override confirmed deterministic violations.
+- **Idempotency:** Domain-separated SHA-256 hashing and unique external call IDs support duplicate detection.
+- **Bounded processing:** Batch records are streamed in chunks of 1,000.
+- **Persistence integrity:** SQLite constraints enforce valid verdicts and non-empty evidence.
+
+## 6. Empirical Benchmarks & Performance Metrics
+
+- **Automated tests:** 88 tests reported passing.
+- **100,000-record synthetic benchmark:** 291.87 calls/sec over 342.622 seconds.
+- **Detection latency:** Average 0.9858 ms; P95 1.6551 ms; P99 2.3821 ms.
+- **Peak Python heap:** 16.99 MB using `tracemalloc`.
+- **Deduplication:** 94,904 unique records persisted; 5,096 duplicates skipped; zero processing failures.
+- **Synthetic labeled evaluation:** 250 samples; precision, recall, and F1 of 1.0000 with deterministic engines.
+- **Locust test:** 10 users over 10 seconds; 499 requests, zero failures, and 24 ms P95 latency.
+
+The labeled evaluation uses synthetic data and should not be interpreted as real-world accuracy.
+
+## 7. Trade-Off Analysis & Scalability Limits
+
+Deterministic rules provide predictable, offline verification but may miss subtle language and context. Optional LLM verification improves contextual analysis but introduces latency, cost, and external dependency risks. Audio-only speaker diarization is not included; structured speaker turns can be supplied for multi-speaker checks. Docker Compose configuration is provided, but container execution has not yet been verified on a Docker-enabled host.
+
+## 8. AI Assistance Audit Log
+
+AI assistance was used during development for coding support, debugging, and documentation. Generated suggestions were reviewed and tested rather than accepted automatically.
+
+**Example of a flawed assumption reviewed:** Treating speech-recognition segment timestamps as automatically bounded by the actual audio duration. During testing, a trailing segment timestamp reached 10.00 seconds even though the validated WAV duration was 7.2982 seconds. The issue was diagnosed and timestamp clamping was implemented so segment end times cannot exceed the validated media duration.
+
+All reported behavior and benchmark results should be interpreted within the tested configurations described above.
